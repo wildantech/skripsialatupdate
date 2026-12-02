@@ -64490,11 +64490,487 @@ var SoilMapView = ({ measurements, kamusList, parcels, onParcelsChange, areaUnit
 		]
 	});
 };
+// node_modules/@capacitor-community/bluetooth-le/dist/esm/definitions.js
+/**
+* Android scan mode
+*/
+var ScanMode;
+(function(ScanMode) {
+	/**
+	* Perform Bluetooth LE scan in low power mode. This mode is enforced if the scanning application is not in foreground.
+	* https://developer.android.com/reference/android/bluetooth/le/ScanSettings#SCAN_MODE_LOW_POWER
+	*/
+	ScanMode[ScanMode["SCAN_MODE_LOW_POWER"] = 0] = "SCAN_MODE_LOW_POWER";
+	/**
+	* Perform Bluetooth LE scan in balanced power mode. (default) Scan results are returned at a rate that provides a good trade-off between scan frequency and power consumption.
+	* https://developer.android.com/reference/android/bluetooth/le/ScanSettings#SCAN_MODE_BALANCED
+	*/
+	ScanMode[ScanMode["SCAN_MODE_BALANCED"] = 1] = "SCAN_MODE_BALANCED";
+	/**
+	* Scan using highest duty cycle. It's recommended to only use this mode when the application is running in the foreground.
+	* https://developer.android.com/reference/android/bluetooth/le/ScanSettings#SCAN_MODE_LOW_LATENCY
+	*/
+	ScanMode[ScanMode["SCAN_MODE_LOW_LATENCY"] = 2] = "SCAN_MODE_LOW_LATENCY";
+})(ScanMode || (ScanMode = {}));
+/**
+* Android connection priority used in `requestConnectionPriority`
+*/
+var ConnectionPriority;
+(function(ConnectionPriority) {
+	/**
+	* Use the connection parameters recommended by the Bluetooth SIG. This is the default value if no connection parameter update is requested.
+	* https://developer.android.com/reference/android/bluetooth/BluetoothGatt#CONNECTION_PRIORITY_BALANCED
+	*/
+	ConnectionPriority[ConnectionPriority["CONNECTION_PRIORITY_BALANCED"] = 0] = "CONNECTION_PRIORITY_BALANCED";
+	/**
+	* Request a high priority, low latency connection. An application should only request high priority connection parameters to transfer large amounts of data over LE quickly. Once the transfer is complete, the application should request CONNECTION_PRIORITY_BALANCED connection parameters to reduce energy use.
+	* https://developer.android.com/reference/android/bluetooth/BluetoothGatt#CONNECTION_PRIORITY_HIGH
+	*/
+	ConnectionPriority[ConnectionPriority["CONNECTION_PRIORITY_HIGH"] = 1] = "CONNECTION_PRIORITY_HIGH";
+	/**
+	* Request low power, reduced data rate connection parameters.
+	* https://developer.android.com/reference/android/bluetooth/BluetoothGatt#CONNECTION_PRIORITY_LOW_POWER
+	*/
+	ConnectionPriority[ConnectionPriority["CONNECTION_PRIORITY_LOW_POWER"] = 2] = "CONNECTION_PRIORITY_LOW_POWER";
+})(ConnectionPriority || (ConnectionPriority = {}));
+// node_modules/@capacitor-community/bluetooth-le/dist/esm/conversion.js
+/**
+* Convert an array of numbers into a DataView.
+*/
+function numbersToDataView(value) {
+	return new DataView(Uint8Array.from(value).buffer);
+}
+/**
+* Convert a DataView into an array of numbers.
+*/
+function dataViewToNumbers(value) {
+	return Array.from(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+}
+/**
+* Convert a 16 bit UUID into a 128 bit UUID string
+* @param value number, e.g. 0x180d
+* @return string, e.g. '0000180d-0000-1000-8000-00805f9b34fb'
+*/
+function numberToUUID(value) {
+	return `0000${value.toString(16).padStart(4, "0")}-0000-1000-8000-00805f9b34fb`;
+}
+/**
+* Convert a string of hex into a DataView of raw bytes.
+* Note: characters other than [0-9a-fA-F] are ignored
+* @param hex string of values, e.g. "00 01 02" or "000102"
+* @return DataView of raw bytes
+*/
+function hexStringToDataView(hex) {
+	const bin = [];
+	let i, c, isEmpty = 1, buffer = 0;
+	for (i = 0; i < hex.length; i++) {
+		c = hex.charCodeAt(i);
+		if (c > 47 && c < 58 || c > 64 && c < 71 || c > 96 && c < 103) {
+			buffer = buffer << 4 ^ (c > 64 ? c + 9 : c) & 15;
+			if (isEmpty ^= 1) bin.push(buffer & 255);
+		}
+	}
+	return numbersToDataView(bin);
+}
+function dataViewToHexString(value) {
+	return dataViewToNumbers(value).map((n) => {
+		let s = n.toString(16);
+		if (s.length == 1) s = "0" + s;
+		return s;
+	}).join("");
+}
+function webUUIDToString(uuid) {
+	if (typeof uuid === "string") return uuid;
+	else if (typeof uuid === "number") return numberToUUID(uuid);
+	else throw new Error("Invalid UUID");
+}
+function mapToObject(map) {
+	const obj = {};
+	if (!map) return;
+	map.forEach((value, key) => {
+		obj[key.toString()] = value;
+	});
+	return obj;
+}
+/**
+* Convert Data or Uint8Array to Uint8Array.
+* @param value DataView, Uint8Array, or undefined
+* @return Uint8Array or undefined
+*/
+function toUint8Array(value) {
+	if (value === void 0) return;
+	if (typeof value === "string") {
+		const dataView = hexStringToDataView(value);
+		return new Uint8Array(dataView.buffer, dataView.byteOffset, dataView.byteLength);
+	}
+	if (value instanceof DataView) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+	return value;
+}
+/**
+* Convert Data, Uint8Array, or string to hex string.
+* @param value DataView, Uint8Array, or undefined
+* @return hex string or undefined
+*/
+function toHexString(value) {
+	if (value === void 0) return;
+	if (value instanceof DataView) return dataViewToHexString(value);
+	return dataViewToHexString(new DataView(value.buffer, value.byteOffset, value.byteLength));
+}
+// node_modules/@capacitor-community/bluetooth-le/dist/esm/plugin.js
+var BluetoothLe = registerPlugin("BluetoothLe", { web: () => __vitePreload(() => import("./web-DeeMPsCc.js").then((m) => new m.BluetoothLeWeb()), []) });
+// node_modules/@capacitor-community/bluetooth-le/dist/esm/queue.js
+var makeQueue = () => {
+	let currentTask = Promise.resolve();
+	return (fn) => new Promise((resolve, reject) => {
+		currentTask = currentTask.then(() => fn()).then(resolve).catch(reject);
+	});
+};
+function getQueue(enabled) {
+	if (enabled) return makeQueue();
+	return (fn) => fn();
+}
+// node_modules/@capacitor-community/bluetooth-le/dist/esm/validators.js
+function parseUUID(uuid) {
+	if (typeof uuid !== "string") throw new Error(`Invalid UUID type ${typeof uuid}. Expected string.`);
+	uuid = uuid.toLowerCase();
+	if (!(uuid.search(/^[0-9a-f]{8}\b-[0-9a-f]{4}\b-[0-9a-f]{4}\b-[0-9a-f]{4}\b-[0-9a-f]{12}$/) >= 0)) throw new Error(`Invalid UUID format ${uuid}. Expected 128 bit string (e.g. "0000180d-0000-1000-8000-00805f9b34fb").`);
+	return uuid;
+}
+// node_modules/@capacitor-community/bluetooth-le/dist/esm/bleClient.js
+var BleClientClass = class {
+	constructor() {
+		this.scanListener = null;
+		this.eventListeners = /* @__PURE__ */ new Map();
+		this.queue = getQueue(true);
+	}
+	enableQueue() {
+		this.queue = getQueue(true);
+	}
+	disableQueue() {
+		this.queue = getQueue(false);
+	}
+	async initialize(options) {
+		await this.queue(async () => {
+			await BluetoothLe.initialize(options);
+		});
+	}
+	async isEnabled() {
+		return await this.queue(async () => {
+			return (await BluetoothLe.isEnabled()).value;
+		});
+	}
+	async requestEnable() {
+		await this.queue(async () => {
+			await BluetoothLe.requestEnable();
+		});
+	}
+	async enable() {
+		await this.queue(async () => {
+			await BluetoothLe.enable();
+		});
+	}
+	async disable() {
+		await this.queue(async () => {
+			await BluetoothLe.disable();
+		});
+	}
+	async startEnabledNotifications(callback) {
+		await this.queue(async () => {
+			var _a;
+			const key = `onEnabledChanged`;
+			await ((_a = this.eventListeners.get(key)) === null || _a === void 0 ? void 0 : _a.remove());
+			const listener = await BluetoothLe.addListener(key, (result) => {
+				callback(result.value);
+			});
+			this.eventListeners.set(key, listener);
+			await BluetoothLe.startEnabledNotifications();
+		});
+	}
+	async stopEnabledNotifications() {
+		await this.queue(async () => {
+			var _a;
+			const key = `onEnabledChanged`;
+			await ((_a = this.eventListeners.get(key)) === null || _a === void 0 ? void 0 : _a.remove());
+			this.eventListeners.delete(key);
+			await BluetoothLe.stopEnabledNotifications();
+		});
+	}
+	async isLocationEnabled() {
+		return await this.queue(async () => {
+			return (await BluetoothLe.isLocationEnabled()).value;
+		});
+	}
+	async openLocationSettings() {
+		await this.queue(async () => {
+			await BluetoothLe.openLocationSettings();
+		});
+	}
+	async openBluetoothSettings() {
+		await this.queue(async () => {
+			await BluetoothLe.openBluetoothSettings();
+		});
+	}
+	async openAppSettings() {
+		await this.queue(async () => {
+			await BluetoothLe.openAppSettings();
+		});
+	}
+	async setDisplayStrings(displayStrings) {
+		await this.queue(async () => {
+			await BluetoothLe.setDisplayStrings(displayStrings);
+		});
+	}
+	async requestDevice(options) {
+		options = options ? this.validateRequestBleDeviceOptions(options) : void 0;
+		return await this.queue(async () => {
+			return await BluetoothLe.requestDevice(options);
+		});
+	}
+	async requestLEScan(options, callback) {
+		options = this.validateRequestBleDeviceOptions(options);
+		await this.queue(async () => {
+			var _a;
+			await ((_a = this.scanListener) === null || _a === void 0 ? void 0 : _a.remove());
+			this.scanListener = await BluetoothLe.addListener("onScanResult", (resultInternal) => {
+				callback(Object.assign(Object.assign({}, resultInternal), {
+					manufacturerData: this.convertObject(resultInternal.manufacturerData),
+					serviceData: this.convertObject(resultInternal.serviceData),
+					rawAdvertisement: resultInternal.rawAdvertisement ? this.convertValue(resultInternal.rawAdvertisement) : void 0
+				}));
+			});
+			await BluetoothLe.requestLEScan(options);
+		});
+	}
+	async stopLEScan() {
+		await this.queue(async () => {
+			var _a;
+			await ((_a = this.scanListener) === null || _a === void 0 ? void 0 : _a.remove());
+			this.scanListener = null;
+			await BluetoothLe.stopLEScan();
+		});
+	}
+	async getDevices(deviceIds) {
+		if (!Array.isArray(deviceIds)) throw new Error("deviceIds must be an array");
+		return this.queue(async () => {
+			return (await BluetoothLe.getDevices({ deviceIds })).devices;
+		});
+	}
+	async getConnectedDevices(services) {
+		if (!Array.isArray(services)) throw new Error("services must be an array");
+		services = services.map(parseUUID);
+		return this.queue(async () => {
+			return (await BluetoothLe.getConnectedDevices({ services })).devices;
+		});
+	}
+	async getBondedDevices() {
+		return this.queue(async () => {
+			return (await BluetoothLe.getBondedDevices()).devices;
+		});
+	}
+	async connect(deviceId, onDisconnect, options) {
+		await this.queue(async () => {
+			var _a;
+			if (onDisconnect) {
+				const key = `disconnected|${deviceId}`;
+				await ((_a = this.eventListeners.get(key)) === null || _a === void 0 ? void 0 : _a.remove());
+				const listener = await BluetoothLe.addListener(key, () => {
+					onDisconnect(deviceId);
+				});
+				this.eventListeners.set(key, listener);
+			}
+			await BluetoothLe.connect(Object.assign({ deviceId }, options));
+		});
+	}
+	async createBond(deviceId, options) {
+		await this.queue(async () => {
+			await BluetoothLe.createBond(Object.assign({ deviceId }, options));
+		});
+	}
+	async isBonded(deviceId) {
+		return await this.queue(async () => {
+			return (await BluetoothLe.isBonded({ deviceId })).value;
+		});
+	}
+	async disconnect(deviceId) {
+		await this.queue(async () => {
+			await BluetoothLe.disconnect({ deviceId });
+		});
+	}
+	async getServices(deviceId) {
+		return await this.queue(async () => {
+			return (await BluetoothLe.getServices({ deviceId })).services;
+		});
+	}
+	async discoverServices(deviceId) {
+		await this.queue(async () => {
+			await BluetoothLe.discoverServices({ deviceId });
+		});
+	}
+	async getMtu(deviceId) {
+		return await this.queue(async () => {
+			return (await BluetoothLe.getMtu({ deviceId })).value;
+		});
+	}
+	async requestConnectionPriority(deviceId, connectionPriority) {
+		await this.queue(async () => {
+			await BluetoothLe.requestConnectionPriority({
+				deviceId,
+				connectionPriority
+			});
+		});
+	}
+	async readRssi(deviceId) {
+		return await this.queue(async () => {
+			const result = await BluetoothLe.readRssi({ deviceId });
+			return parseFloat(result.value);
+		});
+	}
+	async read(deviceId, service, characteristic, options) {
+		service = parseUUID(service);
+		characteristic = parseUUID(characteristic);
+		return await this.queue(async () => {
+			const result = await BluetoothLe.read(Object.assign({
+				deviceId,
+				service,
+				characteristic
+			}, options));
+			return this.convertValue(result.value);
+		});
+	}
+	async write(deviceId, service, characteristic, value, options) {
+		service = parseUUID(service);
+		characteristic = parseUUID(characteristic);
+		return this.queue(async () => {
+			if (!(value === null || value === void 0 ? void 0 : value.buffer)) throw new Error("Invalid data.");
+			let writeValue = value;
+			if (Capacitor.getPlatform() !== "web") writeValue = dataViewToHexString(value);
+			await BluetoothLe.write(Object.assign({
+				deviceId,
+				service,
+				characteristic,
+				value: writeValue
+			}, options));
+		});
+	}
+	async writeWithoutResponse(deviceId, service, characteristic, value, options) {
+		service = parseUUID(service);
+		characteristic = parseUUID(characteristic);
+		await this.queue(async () => {
+			if (!(value === null || value === void 0 ? void 0 : value.buffer)) throw new Error("Invalid data.");
+			let writeValue = value;
+			if (Capacitor.getPlatform() !== "web") writeValue = dataViewToHexString(value);
+			await BluetoothLe.writeWithoutResponse(Object.assign({
+				deviceId,
+				service,
+				characteristic,
+				value: writeValue
+			}, options));
+		});
+	}
+	async readDescriptor(deviceId, service, characteristic, descriptor, options) {
+		service = parseUUID(service);
+		characteristic = parseUUID(characteristic);
+		descriptor = parseUUID(descriptor);
+		return await this.queue(async () => {
+			const result = await BluetoothLe.readDescriptor(Object.assign({
+				deviceId,
+				service,
+				characteristic,
+				descriptor
+			}, options));
+			return this.convertValue(result.value);
+		});
+	}
+	async writeDescriptor(deviceId, service, characteristic, descriptor, value, options) {
+		service = parseUUID(service);
+		characteristic = parseUUID(characteristic);
+		descriptor = parseUUID(descriptor);
+		return this.queue(async () => {
+			if (!(value === null || value === void 0 ? void 0 : value.buffer)) throw new Error("Invalid data.");
+			let writeValue = value;
+			if (Capacitor.getPlatform() !== "web") writeValue = dataViewToHexString(value);
+			await BluetoothLe.writeDescriptor(Object.assign({
+				deviceId,
+				service,
+				characteristic,
+				descriptor,
+				value: writeValue
+			}, options));
+		});
+	}
+	async startNotifications(deviceId, service, characteristic, callback, options) {
+		service = parseUUID(service);
+		characteristic = parseUUID(characteristic);
+		await this.queue(async () => {
+			var _a;
+			const key = `notification|${deviceId}|${service}|${characteristic}`;
+			await ((_a = this.eventListeners.get(key)) === null || _a === void 0 ? void 0 : _a.remove());
+			const listener = await BluetoothLe.addListener(key, (event) => {
+				callback(this.convertValue(event === null || event === void 0 ? void 0 : event.value));
+			});
+			this.eventListeners.set(key, listener);
+			await BluetoothLe.startNotifications(Object.assign({
+				deviceId,
+				service,
+				characteristic
+			}, options));
+		});
+	}
+	async stopNotifications(deviceId, service, characteristic) {
+		service = parseUUID(service);
+		characteristic = parseUUID(characteristic);
+		await this.queue(async () => {
+			var _a;
+			const key = `notification|${deviceId}|${service}|${characteristic}`;
+			await ((_a = this.eventListeners.get(key)) === null || _a === void 0 ? void 0 : _a.remove());
+			this.eventListeners.delete(key);
+			await BluetoothLe.stopNotifications({
+				deviceId,
+				service,
+				characteristic
+			});
+		});
+	}
+	validateRequestBleDeviceOptions(options) {
+		options = Object.assign({}, options);
+		if (options.services) options.services = options.services.map(parseUUID);
+		if (options.optionalServices) options.optionalServices = options.optionalServices.map(parseUUID);
+		if (options.serviceData && Capacitor.getPlatform() !== "web") options.serviceData = options.serviceData.map((filter) => Object.assign(Object.assign({}, filter), {
+			serviceUuid: parseUUID(filter.serviceUuid),
+			dataPrefix: toHexString(filter.dataPrefix),
+			mask: toHexString(filter.mask)
+		}));
+		if (options.manufacturerData) {
+			if (Capacitor.getPlatform() !== "web") options.manufacturerData = options.manufacturerData.map((filter) => Object.assign(Object.assign({}, filter), {
+				dataPrefix: toHexString(filter.dataPrefix),
+				mask: toHexString(filter.mask)
+			}));
+			else options.manufacturerData = options.manufacturerData.map((filter) => Object.assign(Object.assign({}, filter), {
+				dataPrefix: toUint8Array(filter.dataPrefix),
+				mask: toUint8Array(filter.mask)
+			}));
+		}
+		return options;
+	}
+	convertValue(value) {
+		if (typeof value === "string") return hexStringToDataView(value);
+		else if (value === void 0) return /* @__PURE__ */ new DataView(/* @__PURE__ */ new ArrayBuffer(0));
+		return value;
+	}
+	convertObject(obj) {
+		if (obj === void 0) return;
+		const result = {};
+		for (const key of Object.keys(obj)) result[key] = this.convertValue(obj[key]);
+		return result;
+	}
+};
+var BleClient = new BleClientClass();
 // src/lib/ble.ts
 var WILDANTECH_BLE_SERVICE = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
 var WILDANTECH_CHAR_SENSOR = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
 var WILDANTECH_CHAR_CMD = "beb5483e-36e1-4688-b7f5-ea07361b26a9";
 function isWebBluetoothSupported() {
+	if (Capacitor.isNativePlatform()) return true;
 	return typeof navigator !== "undefined" && "bluetooth" in navigator && typeof navigator.bluetooth?.requestDevice === "function";
 }
 function parseBlePayload(rawText) {
@@ -64523,8 +64999,58 @@ function parseBlePayload(rawText) {
 		return null;
 	}
 }
+async function connectNativeCapacitorBle(params) {
+	await BleClient.initialize({ androidNeverForLocation: true });
+	try {
+		if (!await BleClient.isEnabled()) await BleClient.requestEnable();
+	} catch {}
+	try {
+		await BleClient.setDisplayStrings({
+			scanning: "Mencari alat Wildtech / ESP32...",
+			cancel: "Batal",
+			availableDevices: "Pilih Perangkat BLE",
+			noDeviceFound: "Alat belum ditemukan. Pastikan ESP32 menyala & Bluetooth HP aktif."
+		});
+	} catch {}
+	const device = await BleClient.requestDevice({ optionalServices: [WILDANTECH_BLE_SERVICE] });
+	await BleClient.connect(device.deviceId, () => {
+		params.onDisconnect();
+	}, { timeout: 12e3 });
+	try {
+		await BleClient.discoverServices(device.deviceId);
+	} catch {}
+	const decoder = new TextDecoder("utf-8");
+	const encoder = new TextEncoder();
+	await BleClient.startNotifications(device.deviceId, WILDANTECH_BLE_SERVICE, WILDANTECH_CHAR_SENSOR, (value) => {
+		const packet = parseBlePayload(decoder.decode(value));
+		if (packet) params.onReading(packet);
+	});
+	try {
+		const initial = await BleClient.read(device.deviceId, WILDANTECH_BLE_SERVICE, WILDANTECH_CHAR_SENSOR);
+		const packet = parseBlePayload(decoder.decode(initial));
+		if (packet) params.onReading(packet);
+	} catch {}
+	return {
+		deviceName: device.name || "Wildtech ESP32",
+		disconnect: () => {
+			BleClient.stopNotifications(device.deviceId, WILDANTECH_BLE_SERVICE, WILDANTECH_CHAR_SENSOR).catch(() => {}).finally(() => {
+				BleClient.disconnect(device.deviceId).catch(() => {});
+			});
+		},
+		sendCommand: async (cmd) => {
+			const bytes = encoder.encode(cmd);
+			const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+			try {
+				await BleClient.write(device.deviceId, WILDANTECH_BLE_SERVICE, WILDANTECH_CHAR_CMD, view);
+			} catch {
+				await BleClient.writeWithoutResponse(device.deviceId, WILDANTECH_BLE_SERVICE, WILDANTECH_CHAR_CMD, view);
+			}
+		}
+	};
+}
 async function connectWildantechBle(params) {
-	if (!isWebBluetoothSupported()) throw new Error("Browser ini belum mendukung Web Bluetooth. Gunakan Chrome di Android/Desktop atau kemasan APK Capacitor.");
+	if (Capacitor.isNativePlatform()) return connectNativeCapacitorBle(params);
+	if (!isWebBluetoothSupported()) throw new Error("Browser ini belum mendukung Web Bluetooth. Gunakan Google Chrome di Android/Desktop atau aplikasi Android Wildtech SIG.");
 	const device = await navigator.bluetooth.requestDevice({
 		filters: [
 			{ namePrefix: "Wildtech" },
@@ -65648,7 +66174,7 @@ var SurveyDeviceView = ({ kamusList, parcels, onParcelsChange, areaUnit, onSheet
 									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "mt-1 text-xs text-slate-600",
-									children: "Hubungkan probe tanah Wildtech langsung via Web Bluetooth tanpa kabel."
+									children: "Hubungkan probe tanah Wildtech langsung via Bluetooth BLE tanpa kabel."
 								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									disabled: !bleSupported || bleStatus === "connecting",
@@ -65659,7 +66185,7 @@ var SurveyDeviceView = ({ kamusList, parcels, onParcelsChange, areaUnit, onSheet
 							}),
 							!bleSupported && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900",
-								children: "Browser ini belum mendukung Web Bluetooth (umumnya terjadi di iOS Safari atau Firefox). Gunakan Google Chrome di Android/Desktop, atau gunakan tombol Edit Manual di bawah untuk survei lapangan."
+								children: "Browser ini belum mendukung Web Bluetooth (umumnya terjadi di iOS Safari atau Firefox). Gunakan Google Chrome di Android/Desktop, aplikasi APK Android Wildtech SIG, atau tombol Edit Manual di bawah untuk survei lapangan."
 							}),
 							bleError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800",
@@ -67051,3 +67577,4 @@ var ErrorBoundary = class extends import_react.Component {
 // src/main.tsx
 if ("serviceWorker" in navigator) registerSW({ immediate: true });
 (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorBoundary, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}) }));
+export { WebPlugin as i, mapToObject as n, webUUIDToString as r, hexStringToDataView as t };

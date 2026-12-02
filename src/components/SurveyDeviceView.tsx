@@ -737,7 +737,7 @@ export const SurveyDeviceView: React.FC<SurveyDeviceViewProps> = ({
                     </h2>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
-                    Hubungkan probe tanah Wildtech langsung via Web Bluetooth
+                    Hubungkan probe tanah Wildtech langsung via Bluetooth BLE
                     tanpa kabel.
                   </p>
                 </div>
@@ -759,8 +759,8 @@ export const SurveyDeviceView: React.FC<SurveyDeviceViewProps> = ({
                 <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
                   Browser ini belum mendukung Web Bluetooth (umumnya terjadi di
                   iOS Safari atau Firefox). Gunakan Google Chrome di
-                  Android/Desktop, atau gunakan tombol Edit Manual di bawah
-                  untuk survei lapangan.
+                  Android/Desktop, aplikasi APK Android Wildtech SIG, atau
+                  tombol Edit Manual di bawah untuk survei lapangan.
                 </p>
               )}
 
