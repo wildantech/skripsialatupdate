@@ -42,13 +42,21 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Decode Keystore & Build Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.jks
+          fi
           cd android
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Upload Wildtech-SIG-debug.apk artifact
+      - name: Upload Wildtech-SIG-release.apk artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Wildtech-SIG-debug.apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Wildtech-SIG-release.apk
+          path: android/app/build/outputs/apk/release/*.apk
