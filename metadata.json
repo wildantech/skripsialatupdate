@@ -1,0 +1,6 @@
+{
+  "name": "Wildantech Web SIG",
+  "description": "Sistem Informasi Geografis pemantauan kesuburan tanah (NPK, pH, EC, suhu, kelembapan) berbasis IoT ESP32 & Google Sheets untuk wilayah Kabupaten Wonosobo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

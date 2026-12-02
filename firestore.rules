@@ -1,0 +1,268 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Pillar 3: Global Hardened Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints (Pillar 2 + Pillar 5 Total Array Guarding) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidUid(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoordPoint(pt) {
+      return pt is map
+        && pt.keys().hasAll(['lat', 'lon'])
+        && pt.keys().hasOnly(['lat', 'lon'])
+        && pt.lat is number
+        && pt.lat >= -90
+        && pt.lat <= 90
+        && pt.lon is number
+        && pt.lon >= -180
+        && pt.lon <= 180;
+    }
+
+    function isValidSamplePoint(pt) {
+      return pt is map
+        && pt.keys().hasAll(['id', 'lat', 'lon', 'n', 'p', 'k', 'ph', 'ec', 'temp', 'moist', 'recordedAt', 'source'])
+        && pt.keys().hasOnly(['id', 'lat', 'lon', 'n', 'p', 'k', 'ph', 'ec', 'temp', 'moist', 'recordedAt', 'source'])
+        && pt.id is string
+        && pt.id.size() >= 1
+        && pt.id.size() <= 128
+        && pt.lat is number
+        && pt.lat >= -90
+        && pt.lat <= 90
+        && pt.lon is number
+        && pt.lon >= -180
+        && pt.lon <= 180
+        && pt.n is number
+        && pt.p is number
+        && pt.k is number
+        && pt.ph is number
+        && pt.ec is number
+        && pt.temp is number
+        && pt.moist is number
+        && pt.recordedAt is string
+        && pt.recordedAt.size() <= 40
+        && pt.source in ['ble', 'manual', 'sheet'];
+    }
+
+    function isValidLandParcel(data, parcelId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'name', 'targetCrop', 'coordinates', 'samples',
+          'source', 'syncedToSheet', 'isShared', 'photoCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'name', 'owner', 'targetCrop', 'coordinates', 'samples',
+          'elevationMdpl', 'source', 'syncedToSheet', 'isShared', 'photoCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == parcelId
+        && isValidUid(data.uid)
+        && data.uid == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && (!('owner' in data) || (data.owner is string && data.owner.size() <= 120))
+        && data.targetCrop is string
+        && data.targetCrop.size() >= 1
+        && data.targetCrop.size() <= 80
+        && data.coordinates is list
+        && data.coordinates.size() <= 500
+        && (data.coordinates.size() == 0 || isValidCoordPoint(data.coordinates[0]))
+        && data.samples is list
+        && data.samples.size() <= 200
+        && (data.samples.size() == 0 || isValidSamplePoint(data.samples[0]))
+        && (!('elevationMdpl' in data) || data.elevationMdpl == null || (data.elevationMdpl is number && data.elevationMdpl >= -100 && data.elevationMdpl <= 5000))
+        && data.source in ['drawn', 'auto_points', 'imported', 'gps_walk']
+        && data.syncedToSheet is bool
+        && data.isShared is bool
+        && data.photoCount is int
+        && data.photoCount >= 0
+        && data.photoCount <= 12
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidParcelPhoto(data, parcelId, photoId) {
+      return data.keys().hasAll([
+          'id', 'parcelId', 'uid', 'caption', 'dataUrl', 'takenAt', 'isShared', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'parcelId', 'uid', 'caption', 'dataUrl', 'takenAt', 'lat', 'lon', 'isShared', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == photoId
+        && isValidId(data.parcelId)
+        && data.parcelId == parcelId
+        && isValidUid(data.uid)
+        && data.uid == request.auth.uid
+        && data.caption is string
+        && data.caption.size() <= 200
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 30
+        && data.dataUrl.size() <= 220000
+        && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.takenAt is string
+        && data.takenAt.size() >= 4
+        && data.takenAt.size() <= 40
+        && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lon' in data) || (data.lon is number && data.lon >= -180 && data.lon <= 180))
+        && data.isShared is bool
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (Strict PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isValidUid(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidUid(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidUid(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Collection: /parcels/{parcelId} ---
+    match /parcels/{parcelId} {
+      allow get: if isSignedIn()
+        && isValidId(parcelId)
+        && (resource == null || existing().uid == request.auth.uid || existing().isShared == true);
+
+      // Pillar 8: Explicitly enforce security boundaries against resource.data (no client delegation)
+      allow list: if isSignedIn()
+        && (existing().uid == request.auth.uid || existing().isShared == true);
+
+      allow create: if isVerifiedUser()
+        && isValidId(parcelId)
+        && isValidLandParcel(incoming(), parcelId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-Based Update Pattern (Pillar 4 + Pillar 2)
+      allow update: if isVerifiedUser()
+        && isValidId(parcelId)
+        && isValidLandParcel(incoming(), parcelId)
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update metadata, crop target, sharing, or sheet sync status
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'owner', 'targetCrop', 'isShared', 'syncedToSheet', 'updatedAt'])
+          ||
+          // Action 2: Update parcel polygon geometry or soil samples
+          incoming().diff(existing()).affectedKeys().hasOnly(['coordinates', 'samples', 'elevationMdpl', 'source', 'syncedToSheet', 'updatedAt'])
+          ||
+          // Action 3: Update photo counter when adding/removing parcel photos
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoCount', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(parcelId)
+        && existing().uid == request.auth.uid;
+
+      // --- Subcollection: /parcels/{parcelId}/photos/{photoId} (Pillar 1 Master Gate) ---
+      match /photos/{photoId} {
+        allow get: if isSignedIn()
+          && isValidId(parcelId)
+          && isValidId(photoId)
+          && (
+            get(/databases/$(database)/documents/parcels/$(parcelId)).data.uid == request.auth.uid
+            || get(/databases/$(database)/documents/parcels/$(parcelId)).data.isShared == true
+          );
+
+        // Pillar 8 Cost-Optimization Clause: Check resource.data directly without get() on list
+        allow list: if isSignedIn()
+          && (existing().uid == request.auth.uid || existing().isShared == true);
+
+        allow create: if isVerifiedUser()
+          && isValidId(parcelId)
+          && isValidId(photoId)
+          && isValidParcelPhoto(incoming(), parcelId, photoId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/parcels/$(parcelId))
+          && get(/databases/$(database)/documents/parcels/$(parcelId)).data.uid == request.auth.uid
+          && incoming().isShared == get(/databases/$(database)/documents/parcels/$(parcelId)).data.isShared;
+
+        allow update: if isVerifiedUser()
+          && isValidId(parcelId)
+          && isValidId(photoId)
+          && isValidParcelPhoto(incoming(), parcelId, photoId)
+          && existing().uid == request.auth.uid
+          && incoming().uid == existing().uid
+          && incoming().parcelId == existing().parcelId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && exists(/databases/$(database)/documents/parcels/$(parcelId))
+          && get(/databases/$(database)/documents/parcels/$(parcelId)).data.uid == request.auth.uid
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['caption'])
+            ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['isShared'])
+              && incoming().isShared == getAfter(/databases/$(database)/documents/parcels/$(parcelId)).data.isShared)
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(parcelId)
+          && isValidId(photoId)
+          && existing().uid == request.auth.uid
+          && exists(/databases/$(database)/documents/parcels/$(parcelId))
+          && get(/databases/$(database)/documents/parcels/$(parcelId)).data.uid == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi Google untuk sinkronisasi petak lahan lintas perangkat.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "LandParcel": {
+      "title": "LandParcel",
+      "description": "Bidang/petak lahan pertanian beserta batas koordinat poligon dan titik sampel sensor tanah.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "owner": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetCrop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "coordinates": {
+          "type": "array",
+          "description": "Daftar titik koordinat {lat, lon} batas poligon lahan (maks 500 titik)."
+        },
+        "samples": {
+          "type": "array",
+          "description": "Daftar titik pembacaan sensor NPK/pH/EC/suhu/kelembapan di dalam petak (maks 200 titik)."
+        },
+        "elevationMdpl": {
+          "type": "number",
+          "description": "Ketinggian rata-rata lahan dalam meter di atas permukaan laut."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["drawn", "auto_points", "imported", "gps_walk"]
+        },
+        "syncedToSheet": {
+          "type": "boolean"
+        },
+        "isShared": {
+          "type": "boolean",
+          "description": "Jika true, petak dan fotonya dapat dilihat (read-only) oleh pengguna lain yang masuk dari HP berbeda."
+        },
+        "photoCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "name",
+        "targetCrop",
+        "coordinates",
+        "samples",
+        "source",
+        "syncedToSheet",
+        "isShared",
+        "photoCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ParcelPhoto": {
+      "title": "ParcelPhoto",
+      "description": "Foto dokumentasi lapangan terkompresi milik satu petak lahan.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parcelId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 220000,
+          "pattern": "^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$"
+        },
+        "takenAt": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lon": {
+          "type": "number"
+        },
+        "isShared": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "parcelId",
+        "uid",
+        "caption",
+        "dataUrl",
+        "takenAt",
+        "isShared",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Profil privat pengguna terautentikasi (PII email terisolasi hanya untuk pemilik)."
+    },
+    "/parcels/{parcelId}": {
+      "schema": {
+        "$ref": "#/entities/LandParcel"
+      },
+      "description": "Koleksi utama petak/bidang lahan pertanian yang disinkronkan lintas perangkat."
+    },
+    "/parcels/{parcelId}/photos/{photoId}": {
+      "schema": {
+        "$ref": "#/entities/ParcelPhoto"
+      },
+      "description": "Subkoleksi foto kondisi lahan terkompresi milik masing-masing petak lahan."
+    }
+  }
+}
