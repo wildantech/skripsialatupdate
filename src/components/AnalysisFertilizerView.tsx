@@ -20,6 +20,10 @@ import {
   type SoilMeasurement,
 } from '../lib/agronomy';
 import {
+  fetchElevationSmart,
+  postGeminiEndpointSmart,
+} from '../lib/nativeApi';
+import {
   type AreaUnit,
   formatParcelArea,
   getParcelCombinedSamples,
@@ -170,11 +174,8 @@ export const AnalysisFertilizerView: React.FC<AnalysisFertilizerViewProps> = ({
       setFetchedMdpl(null);
       return;
     }
-    fetch(
-      `/api/elevation?lat=${encodeURIComponent(coordForElevation.lat)}&lon=${encodeURIComponent(coordForElevation.lon)}`
-    )
-      .then((r) => r.json())
-      .then((d: {elevation?: number | null}) => {
+    fetchElevationSmart(coordForElevation.lat, coordForElevation.lon)
+      .then((d) => {
         if (active) {
           setFetchedMdpl(typeof d.elevation === 'number' ? d.elevation : null);
         }
@@ -421,19 +422,12 @@ export const AnalysisFertilizerView: React.FC<AnalysisFertilizerViewProps> = ({
     setAiLoading(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/gemini/analyze', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(buildPlotContextPayload()),
-      });
-      const json = (await res.json()) as {
+      const json = await postGeminiEndpointSmart<{
         analysis?: GeminiAgronomyPlan;
         error?: string;
-      };
-      if (!res.ok || !json.analysis) {
-        throw new Error(
-          json.error || `Gagal menghasilkan panduan AI (${res.status}).`
-        );
+      }>('/api/gemini/analyze', buildPlotContextPayload());
+      if (!json.analysis) {
+        throw new Error(json.error || 'Gagal menghasilkan panduan AI.');
       }
       setAiPlan(json.analysis);
     } catch (err) {
@@ -458,18 +452,16 @@ export const AnalysisFertilizerView: React.FC<AnalysisFertilizerViewProps> = ({
     setChatHistory(nextHistory);
 
     try {
-      const res = await fetch('/api/gemini/chat', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          question: q,
-          plotContext: buildPlotContextPayload(),
-          history: chatHistory,
-        }),
+      const json = await postGeminiEndpointSmart<{
+        answer?: string;
+        error?: string;
+      }>('/api/gemini/chat', {
+        question: q,
+        plotContext: buildPlotContextPayload(),
+        history: chatHistory,
       });
-      const json = (await res.json()) as {answer?: string; error?: string};
-      if (!res.ok || !json.answer) {
-        throw new Error(json.error || `Gagal mengirim pertanyaan (${res.status}).`);
+      if (!json.answer) {
+        throw new Error(json.error || 'Gagal mengirim pertanyaan.');
       }
       setChatHistory([...nextHistory, {role: 'model', text: json.answer}]);
     } catch (err) {

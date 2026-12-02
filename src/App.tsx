@@ -31,6 +31,10 @@ import {
   signOutFirebase,
 } from './lib/firebase';
 import {
+  fetchMeasurementsSmart,
+  type MeasurementsApiResponse,
+} from './lib/nativeApi';
+import {
   addParcelPhotoToCloud,
   deleteParcelFromCloud,
   sanitizeFirestoreId,
@@ -51,16 +55,6 @@ type TabId = 'peta' | 'survei' | 'analisis' | 'data' | 'pengaturan';
 const STORAGE_KAMUS_KEY = 'wildantech_custom_kamus_v1';
 const STORAGE_AREA_UNIT_KEY = 'wildantech_area_unit_v1';
 const STORAGE_MEASUREMENTS_CACHE_KEY = 'wildtech_cached_measurements_v1';
-
-interface MeasurementsApiResponse {
-  measurements: SoilMeasurement[];
-  fetchedAt: string;
-  source: 'google_sheets' | 'fallback';
-  totalRows: number;
-  mappedRows: number;
-  wonosoboRows: number;
-  sheetUrl: string;
-}
 
 function loadCachedMeasurements(): MeasurementsApiResponse | null {
   try {
@@ -372,17 +366,7 @@ export default function App() {
   const fetchMeasurements = useCallback(async (force = false) => {
     if (force) setIsRefreshing(true);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      const res = await fetch(
-        force ? '/api/measurements?refresh=1' : '/api/measurements',
-        {cache: 'no-store', credentials: 'same-origin', signal: controller.signal}
-      );
-      clearTimeout(timeout);
-      if (!res.ok) {
-        throw new Error(`Gagal memuat data (${res.status})`);
-      }
-      const data = (await res.json()) as MeasurementsApiResponse;
+      const data = await fetchMeasurementsSmart(force);
       setMeasurements(data.measurements);
       setSheetMeta({
         fetchedAt: data.fetchedAt,
@@ -408,18 +392,14 @@ export default function App() {
           sheetUrl: cached.sheetUrl,
         });
         setLoadError(
-          'Mode cache offline aktif — sinkronisasi server gagal dijangkau. Jika diinstal dari URL dev (ais-dev), pasang ulang dari URL Publish/Share (ais-pre).'
+          'Mode cache offline aktif — menampilkan data terakhir yang tersimpan di perangkat.'
         );
       } else {
         const msg =
           err instanceof Error
             ? err.message
             : 'Gagal mengambil data sensor tanah.';
-        setLoadError(
-          msg.toLowerCase().includes('fetch') || msg.toLowerCase().includes('abort')
-            ? 'Gagal terhubung ke server API (/api/measurements). Jika aplikasi diinstal dari link Preview/Dev (ais-dev), buka & pasang dari link hasil Publish agar koneksi server berjalan normal di luar browser.'
-            : msg
-        );
+        setLoadError(msg);
       }
     } finally {
       setIsLoading(false);

@@ -22897,6 +22897,11 @@ function analyzeSoilMeasurement(reading, kamusList = DEFAULT_KAMUS_NPK) {
 		summaryNotes
 	};
 }
+function cleanMeasurementTime(rawTime, fallbackUpload) {
+	const trimmed = (rawTime ?? "").trim();
+	if (!trimmed || trimmed.startsWith("2000-00-00") || trimmed.startsWith("2000-00-01")) return fallbackUpload ? `${fallbackUpload} (Waktu Upload)` : "Belum terkunci GPS";
+	return trimmed;
+}
 function recommendSuitableCrops(soil, kamusList = DEFAULT_KAMUS_NPK) {
 	return kamusList.map((crop) => {
 		const limitingFactors = [];
@@ -23144,6 +23149,851 @@ function calculateCustomFertilizerMix(params) {
 		pNeedKg,
 		kNeedKg
 	};
+}
+// node_modules/@capacitor/core/dist/index.js
+/*! Capacitor: https://capacitorjs.com/ - MIT License */
+var ExceptionCode;
+(function(ExceptionCode) {
+	/**
+	* API is not implemented.
+	*
+	* This usually means the API can't be used because it is not implemented for
+	* the current platform.
+	*/
+	ExceptionCode["Unimplemented"] = "UNIMPLEMENTED";
+	/**
+	* API is not available.
+	*
+	* This means the API can't be used right now because:
+	*   - it is currently missing a prerequisite, such as network connectivity
+	*   - it requires a particular platform or browser version
+	*/
+	ExceptionCode["Unavailable"] = "UNAVAILABLE";
+})(ExceptionCode || (ExceptionCode = {}));
+var CapacitorException = class extends Error {
+	constructor(message, code, data) {
+		super(message);
+		this.message = message;
+		this.code = code;
+		this.data = data;
+	}
+};
+var getPlatformId = (win) => {
+	var _a, _b;
+	if (win === null || win === void 0 ? void 0 : win.androidBridge) return "android";
+	else if ((_b = (_a = win === null || win === void 0 ? void 0 : win.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.bridge) return "ios";
+	else return "web";
+};
+var createCapacitor = (win) => {
+	const capCustomPlatform = win.CapacitorCustomPlatform || null;
+	const cap = win.Capacitor || {};
+	const Plugins = cap.Plugins = cap.Plugins || {};
+	const getPlatform = () => {
+		return capCustomPlatform !== null ? capCustomPlatform.name : getPlatformId(win);
+	};
+	const isNativePlatform = () => getPlatform() !== "web";
+	const isPluginAvailable = (pluginName) => {
+		const plugin = registeredPlugins.get(pluginName);
+		if (plugin === null || plugin === void 0 ? void 0 : plugin.platforms.has(getPlatform())) return true;
+		if (getPluginHeader(pluginName)) return true;
+		return false;
+	};
+	const getPluginHeader = (pluginName) => {
+		var _a;
+		return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find((h) => h.name === pluginName);
+	};
+	const handleError = (err) => win.console.error(err);
+	const registeredPlugins = /* @__PURE__ */ new Map();
+	const registerPlugin = (pluginName, jsImplementations = {}) => {
+		const registeredPlugin = registeredPlugins.get(pluginName);
+		if (registeredPlugin) {
+			console.warn(`Capacitor plugin "${pluginName}" already registered. Cannot register plugins twice.`);
+			return registeredPlugin.proxy;
+		}
+		const platform = getPlatform();
+		const pluginHeader = getPluginHeader(pluginName);
+		let jsImplementation;
+		const loadPluginImplementation = async () => {
+			if (!jsImplementation && platform in jsImplementations) jsImplementation = typeof jsImplementations[platform] === "function" ? jsImplementation = await jsImplementations[platform]() : jsImplementation = jsImplementations[platform];
+			else if (capCustomPlatform !== null && !jsImplementation && "web" in jsImplementations) jsImplementation = typeof jsImplementations["web"] === "function" ? jsImplementation = await jsImplementations["web"]() : jsImplementation = jsImplementations["web"];
+			return jsImplementation;
+		};
+		const createPluginMethod = (impl, prop) => {
+			var _a, _b;
+			if (pluginHeader) {
+				const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find((m) => prop === m.name);
+				if (methodHeader) {
+					if (methodHeader.rtype === "promise") return (options) => cap.nativePromise(pluginName, prop.toString(), options);
+					else return (options, callback) => cap.nativeCallback(pluginName, prop.toString(), options, callback);
+				} else if (impl) return (_a = impl[prop]) === null || _a === void 0 ? void 0 : _a.bind(impl);
+			} else if (impl) return (_b = impl[prop]) === null || _b === void 0 ? void 0 : _b.bind(impl);
+			else throw new CapacitorException(`"${pluginName}" plugin is not implemented on ${platform}`, ExceptionCode.Unimplemented);
+		};
+		const createPluginMethodWrapper = (prop) => {
+			let remove;
+			const wrapper = (...args) => {
+				const p = loadPluginImplementation().then((impl) => {
+					const fn = createPluginMethod(impl, prop);
+					if (fn) {
+						const p = fn(...args);
+						remove = p === null || p === void 0 ? void 0 : p.remove;
+						return p;
+					} else throw new CapacitorException(`"${pluginName}.${prop}()" is not implemented on ${platform}`, ExceptionCode.Unimplemented);
+				});
+				if (prop === "addListener") p.remove = async () => remove();
+				return p;
+			};
+			wrapper.toString = () => `${prop.toString()}() { [capacitor code] }`;
+			Object.defineProperty(wrapper, "name", {
+				value: prop,
+				writable: false,
+				configurable: false
+			});
+			return wrapper;
+		};
+		const addListener = createPluginMethodWrapper("addListener");
+		const removeListener = createPluginMethodWrapper("removeListener");
+		const addListenerNative = (eventName, callback) => {
+			const call = addListener({ eventName }, callback);
+			const remove = async () => {
+				const callbackId = await call;
+				removeListener({
+					eventName,
+					callbackId
+				}, callback);
+			};
+			const p = new Promise((resolve) => call.then(() => resolve({ remove })));
+			p.remove = async () => {
+				console.warn(`Using addListener() without 'await' is deprecated.`);
+				await remove();
+			};
+			return p;
+		};
+		const proxy = new Proxy({}, { get(_, prop) {
+			switch (prop) {
+				case "$$typeof": return;
+				case "toJSON": return () => ({});
+				case "addListener": return pluginHeader ? addListenerNative : addListener;
+				case "removeListener": return removeListener;
+				default: return createPluginMethodWrapper(prop);
+			}
+		} });
+		Plugins[pluginName] = proxy;
+		registeredPlugins.set(pluginName, {
+			name: pluginName,
+			proxy,
+			platforms: /* @__PURE__ */ new Set([...Object.keys(jsImplementations), ...pluginHeader ? [platform] : []])
+		});
+		return proxy;
+	};
+	if (!cap.convertFileSrc) cap.convertFileSrc = (filePath) => filePath;
+	cap.getPlatform = getPlatform;
+	cap.handleError = handleError;
+	cap.isNativePlatform = isNativePlatform;
+	cap.isPluginAvailable = isPluginAvailable;
+	cap.registerPlugin = registerPlugin;
+	cap.Exception = CapacitorException;
+	cap.DEBUG = !!cap.DEBUG;
+	cap.isLoggingEnabled = !!cap.isLoggingEnabled;
+	return cap;
+};
+var initCapacitorGlobal = (win) => win.Capacitor = createCapacitor(win);
+var Capacitor = /*#__PURE__*/ initCapacitorGlobal(typeof globalThis !== "undefined" ? globalThis : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : {});
+var registerPlugin = Capacitor.registerPlugin;
+/**
+* Base class web plugins should extend.
+*/
+var WebPlugin = class {
+	constructor() {
+		this.listeners = {};
+		this.retainedEventArguments = {};
+		this.windowListeners = {};
+	}
+	addListener(eventName, listenerFunc) {
+		let firstListener = false;
+		if (!this.listeners[eventName]) {
+			this.listeners[eventName] = [];
+			firstListener = true;
+		}
+		this.listeners[eventName].push(listenerFunc);
+		const windowListener = this.windowListeners[eventName];
+		if (windowListener && !windowListener.registered) this.addWindowListener(windowListener);
+		if (firstListener) this.sendRetainedArgumentsForEvent(eventName);
+		const remove = async () => this.removeListener(eventName, listenerFunc);
+		return Promise.resolve({ remove });
+	}
+	async removeAllListeners() {
+		this.listeners = {};
+		for (const listener in this.windowListeners) this.removeWindowListener(this.windowListeners[listener]);
+		this.windowListeners = {};
+	}
+	notifyListeners(eventName, data, retainUntilConsumed) {
+		const listeners = this.listeners[eventName];
+		if (!listeners) {
+			if (retainUntilConsumed) {
+				let args = this.retainedEventArguments[eventName];
+				if (!args) args = [];
+				args.push(data);
+				this.retainedEventArguments[eventName] = args;
+			}
+			return;
+		}
+		listeners.forEach((listener) => listener(data));
+	}
+	hasListeners(eventName) {
+		var _a;
+		return !!((_a = this.listeners[eventName]) === null || _a === void 0 ? void 0 : _a.length);
+	}
+	registerWindowListener(windowEventName, pluginEventName) {
+		this.windowListeners[pluginEventName] = {
+			registered: false,
+			windowEventName,
+			pluginEventName,
+			handler: (event) => {
+				this.notifyListeners(pluginEventName, event);
+			}
+		};
+	}
+	unimplemented(msg = "not implemented") {
+		return new Capacitor.Exception(msg, ExceptionCode.Unimplemented);
+	}
+	unavailable(msg = "not available") {
+		return new Capacitor.Exception(msg, ExceptionCode.Unavailable);
+	}
+	async removeListener(eventName, listenerFunc) {
+		const listeners = this.listeners[eventName];
+		if (!listeners) return;
+		const index = listeners.indexOf(listenerFunc);
+		this.listeners[eventName].splice(index, 1);
+		if (!this.listeners[eventName].length) this.removeWindowListener(this.windowListeners[eventName]);
+	}
+	addWindowListener(handle) {
+		window.addEventListener(handle.windowEventName, handle.handler);
+		handle.registered = true;
+	}
+	removeWindowListener(handle) {
+		if (!handle) return;
+		window.removeEventListener(handle.windowEventName, handle.handler);
+		handle.registered = false;
+	}
+	sendRetainedArgumentsForEvent(eventName) {
+		const args = this.retainedEventArguments[eventName];
+		if (!args) return;
+		delete this.retainedEventArguments[eventName];
+		args.forEach((arg) => {
+			this.notifyListeners(eventName, arg);
+		});
+	}
+};
+/******** END WEB VIEW PLUGIN ********/
+/******** COOKIES PLUGIN ********/
+/**
+* Safely web encode a string value (inspired by js-cookie)
+* @param str The string value to encode
+*/
+var encode = (str) => encodeURIComponent(str).replace(/%(2[346B]|5E|60|7C)/g, decodeURIComponent).replace(/[()]/g, escape);
+/**
+* Safely web decode a string value (inspired by js-cookie)
+* @param str The string value to decode
+*/
+var decode = (str) => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
+var CapacitorCookiesPluginWeb = class extends WebPlugin {
+	async getCookies() {
+		const cookies = document.cookie;
+		const cookieMap = {};
+		cookies.split(";").forEach((cookie) => {
+			if (cookie.length <= 0) return;
+			let [key, value] = cookie.replace(/=/, "CAP_COOKIE").split("CAP_COOKIE");
+			key = decode(key).trim();
+			value = decode(value).trim();
+			cookieMap[key] = value;
+		});
+		return cookieMap;
+	}
+	async setCookie(options) {
+		try {
+			const encodedKey = encode(options.key);
+			const encodedValue = encode(options.value);
+			const expires = options.expires ? `; expires=${options.expires.replace("expires=", "")}` : "";
+			const path = (options.path || "/").replace("path=", "");
+			const domain = options.url != null && options.url.length > 0 ? `domain=${options.url}` : "";
+			document.cookie = `${encodedKey}=${encodedValue || ""}${expires}; path=${path}; ${domain};`;
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async deleteCookie(options) {
+		try {
+			document.cookie = `${options.key}=; Max-Age=0`;
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async clearCookies() {
+		try {
+			const cookies = document.cookie.split(";") || [];
+			for (const cookie of cookies) document.cookie = cookie.replace(/^ +/, "").replace(/=.*/, `=;expires=${(/* @__PURE__ */ new Date()).toUTCString()};path=/`);
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async clearAllCookies() {
+		try {
+			await this.clearCookies();
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+};
+registerPlugin("CapacitorCookies", { web: () => new CapacitorCookiesPluginWeb() });
+/**
+* Read in a Blob value and return it as a base64 string
+* @param blob The blob value to convert to a base64 string
+*/
+var readBlobAsBase64 = async (blob) => new Promise((resolve, reject) => {
+	const reader = new FileReader();
+	reader.onload = () => {
+		const base64String = reader.result;
+		resolve(base64String.indexOf(",") >= 0 ? base64String.split(",")[1] : base64String);
+	};
+	reader.onerror = (error) => reject(error);
+	reader.readAsDataURL(blob);
+});
+/**
+* Normalize an HttpHeaders map by lowercasing all of the values
+* @param headers The HttpHeaders object to normalize
+*/
+var normalizeHttpHeaders = (headers = {}) => {
+	const originalKeys = Object.keys(headers);
+	return Object.keys(headers).map((k) => k.toLocaleLowerCase()).reduce((acc, key, index) => {
+		acc[key] = headers[originalKeys[index]];
+		return acc;
+	}, {});
+};
+/**
+* Builds a string of url parameters that
+* @param params A map of url parameters
+* @param shouldEncode true if you should encodeURIComponent() the values (true by default)
+*/
+var buildUrlParams = (params, shouldEncode = true) => {
+	if (!params) return null;
+	return Object.entries(params).reduce((accumulator, entry) => {
+		const [key, value] = entry;
+		let encodedValue;
+		let item;
+		if (Array.isArray(value)) {
+			item = "";
+			value.forEach((str) => {
+				encodedValue = shouldEncode ? encodeURIComponent(str) : str;
+				item += `${key}=${encodedValue}&`;
+			});
+			item.slice(0, -1);
+		} else {
+			encodedValue = shouldEncode ? encodeURIComponent(value) : value;
+			item = `${key}=${encodedValue}`;
+		}
+		return `${accumulator}&${item}`;
+	}, "").substr(1);
+};
+/**
+* Build the RequestInit object based on the options passed into the initial request
+* @param options The Http plugin options
+* @param extra Any extra RequestInit values
+*/
+var buildRequestInit = (options, extra = {}) => {
+	const output = Object.assign({
+		method: options.method || "GET",
+		headers: options.headers
+	}, extra);
+	const type = normalizeHttpHeaders(options.headers)["content-type"] || "";
+	if (typeof options.data === "string") output.body = options.data;
+	else if (type.includes("application/x-www-form-urlencoded")) {
+		const params = new URLSearchParams();
+		for (const [key, value] of Object.entries(options.data || {})) params.set(key, value);
+		output.body = params.toString();
+	} else if (type.includes("multipart/form-data") || options.data instanceof FormData) {
+		const form = new FormData();
+		if (options.data instanceof FormData) options.data.forEach((value, key) => {
+			form.append(key, value);
+		});
+		else for (const key of Object.keys(options.data)) form.append(key, options.data[key]);
+		output.body = form;
+		const headers = new Headers(output.headers);
+		headers.delete("content-type");
+		output.headers = headers;
+	} else if (type.includes("application/json") || typeof options.data === "object") output.body = JSON.stringify(options.data);
+	return output;
+};
+var CapacitorHttpPluginWeb = class extends WebPlugin {
+	/**
+	* Perform an Http request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async request(options) {
+		const requestInit = buildRequestInit(options, options.webFetchExtra);
+		const urlParams = buildUrlParams(options.params, options.shouldEncodeUrlParams);
+		const url = urlParams ? `${options.url}?${urlParams}` : options.url;
+		const response = await fetch(url, requestInit);
+		const contentType = response.headers.get("content-type") || "";
+		let { responseType = "text" } = response.ok ? options : {};
+		if (contentType.includes("application/json")) responseType = "json";
+		let data;
+		let blob;
+		switch (responseType) {
+			case "arraybuffer":
+			case "blob":
+				blob = await response.blob();
+				data = await readBlobAsBase64(blob);
+				break;
+			case "json":
+				data = await response.json();
+				break;
+			default: data = await response.text();
+		}
+		const headers = {};
+		response.headers.forEach((value, key) => {
+			headers[key] = value;
+		});
+		return {
+			data,
+			headers,
+			status: response.status,
+			url: response.url
+		};
+	}
+	/**
+	* Perform an Http GET request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async get(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "GET" }));
+	}
+	/**
+	* Perform an Http POST request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async post(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "POST" }));
+	}
+	/**
+	* Perform an Http PUT request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async put(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "PUT" }));
+	}
+	/**
+	* Perform an Http PATCH request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async patch(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "PATCH" }));
+	}
+	/**
+	* Perform an Http DELETE request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async delete(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "DELETE" }));
+	}
+};
+var CapacitorHttp = registerPlugin("CapacitorHttp", { web: () => new CapacitorHttpPluginWeb() });
+// src/lib/nativeApi.ts
+var GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1tDeGWOU8EyLa7rgxCcRVXAu05CcezDFlI9K0SmIPN1Y/export?format=csv&gid=569291149";
+var GOOGLE_SHEET_GVIZ_CSV_URL = "https://docs.google.com/spreadsheets/d/1tDeGWOU8EyLa7rgxCcRVXAu05CcezDFlI9K0SmIPN1Y/gviz/tq?tqx=out:csv&gid=569291149";
+var GOOGLE_SHEET_WEB_URL = "https://docs.google.com/spreadsheets/d/1tDeGWOU8EyLa7rgxCcRVXAu05CcezDFlI9K0SmIPN1Y/edit?gid=569291149#gid=569291149";
+var APPS_SCRIPT_SYNC_URL = "https://script.google.com/macros/s/AKfycbyNVtpc1zsiJzfnn9QDYtxgFtqAntvC-VzC1_rl-jd-QnRVGQAbFJjAITRcslL5fcHv/exec";
+var PUBLISHED_API_ORIGIN = "https://ais-pre-dyxc2hidbm5tnl6uip5b2u-84521942437.asia-northeast1.run.app";
+var cachedVillageIndexPromise = null;
+function buildVillageIndex(raw) {
+	const features = raw?.features ?? [];
+	const index = [];
+	for (const feat of features) {
+		const geom = feat.geometry;
+		if (!geom || !geom.coordinates) continue;
+		let polygons = [];
+		if (geom.type === "Polygon") polygons = [geom.coordinates];
+		else if (geom.type === "MultiPolygon") polygons = geom.coordinates;
+		else continue;
+		let minLon = 1e400;
+		let minLat = 1e400;
+		let maxLon = -1e400;
+		let maxLat = -1e400;
+		for (const poly of polygons) for (const ring of poly) for (const pt of ring) {
+			const lon = pt[0];
+			const lat = pt[1];
+			if (lon < minLon) minLon = lon;
+			if (lon > maxLon) maxLon = lon;
+			if (lat < minLat) minLat = lat;
+			if (lat > maxLat) maxLat = lat;
+		}
+		index.push({
+			desa: feat.properties?.ds?.trim() || "Desa Terdeteksi",
+			kecamatan: feat.properties?.kec?.trim() || "-",
+			kabupaten: feat.properties?.kab?.trim() || "WONOSOBO",
+			minLon,
+			minLat,
+			maxLon,
+			maxLat,
+			polygons
+		});
+	}
+	return index;
+}
+function getVillageIndex() {
+	if (!cachedVillageIndexPromise) cachedVillageIndexPromise = fetch("/data/peta_desa.json").then((res) => {
+		if (!res.ok) return [];
+		return res.json().then((raw) => buildVillageIndex(raw));
+	}).catch(() => []);
+	return cachedVillageIndexPromise;
+}
+function pointInRing(lon, lat, ring) {
+	let inside = false;
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+		const xi = ring[i][0];
+		const yi = ring[i][1];
+		const xj = ring[j][0];
+		const yj = ring[j][1];
+		if (yi > lat !== yj > lat && lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-15) + xi) inside = !inside;
+	}
+	return inside;
+}
+function pointInPolygon(lon, lat, rings) {
+	if (rings.length === 0 || !pointInRing(lon, lat, rings[0])) return false;
+	for (let i = 1; i < rings.length; i++) if (pointInRing(lon, lat, rings[i])) return false;
+	return true;
+}
+function findLocationInfo(lat, lon, villageIndex) {
+	if (lat === null || lon === null || Number.isNaN(lat) || Number.isNaN(lon)) return {
+		desa: "Lokasi Belum Terkunci",
+		kecamatan: "Tanpa GPS",
+		kabupaten: "-",
+		inWonosobo: false
+	};
+	for (const v of villageIndex) {
+		if (lon < v.minLon || lon > v.maxLon || lat < v.minLat || lat > v.maxLat) continue;
+		for (const poly of v.polygons) if (pointInPolygon(lon, lat, poly)) return {
+			desa: v.desa,
+			kecamatan: v.kecamatan,
+			kabupaten: v.kabupaten,
+			inWonosobo: true
+		};
+	}
+	if (lat >= -7.95 && lat <= -7.55 && lon >= 110.15 && lon <= 110.6) return {
+		desa: "Area Uji Coba Yogyakarta",
+		kecamatan: "Sleman / Kota",
+		kabupaten: "D.I. Yogyakarta",
+		inWonosobo: false
+	};
+	return {
+		desa: "Luar Batas Desa Wonosobo",
+		kecamatan: "Luar Wilayah",
+		kabupaten: "Luar Wonosobo",
+		inWonosobo: false
+	};
+}
+function parseCsvRows(csvText) {
+	const rows = [];
+	let row = [];
+	let field = "";
+	let inQuotes = false;
+	for (let i = 0; i < csvText.length; i++) {
+		const ch = csvText[i];
+		if (inQuotes) {
+			if (ch === "\"") {
+				if (csvText[i + 1] === "\"") {
+					field += "\"";
+					i++;
+				} else inQuotes = false;
+			} else field += ch;
+		} else if (ch === "\"") inQuotes = true;
+		else if (ch === ",") {
+			row.push(field);
+			field = "";
+		} else if (ch === "\r") continue;
+		else if (ch === "\n") {
+			row.push(field);
+			if (row.some((c) => c.trim() !== "")) rows.push(row);
+			row = [];
+			field = "";
+		} else field += ch;
+	}
+	if (field.length > 0 || row.length > 0) {
+		row.push(field);
+		if (row.some((c) => c.trim() !== "")) rows.push(row);
+	}
+	return rows;
+}
+function toNumber$1(val) {
+	if (!val) return null;
+	const cleaned = val.replace(",", ".").trim();
+	if (!cleaned) return null;
+	const num = Number(cleaned);
+	return Number.isFinite(num) ? num : null;
+}
+var FALLBACK_CSV = `id_grup,waktu_ukur,waktu_upload,lat,lon,n,p,k,ph,ec,temp,moist,tanaman
+1,2026-08-12 09:00:00,2026-08-12 09:05:00,-7.359,109.902,45,30,60,6.5,450,26.5,35.2,Singkong
+2,2026-08-12 09:15:00,2026-08-12 09:20:00,-7.360,109.903,80,40,75,6.8,600,27.1,40.5,Singkong
+3,2026-08-12 09:30:00,2026-08-12 09:35:00,-7.361,109.901,20,15,40,5.5,200,26.0,20.0,Singkong
+4,2026-08-12 09:45:00,2026-08-12 09:50:00,-7.375,109.910,55,35,65,6.2,400,27.5,30.8,Jagung`;
+function parseCsvToMeasurementsResponse(csvText, source, villageIndex) {
+	const parsed = parseCsvRows(csvText);
+	if (parsed.length < 2) throw new Error("Dataset Google Sheets kosong atau tidak valid.");
+	const headers = parsed[0].map((h) => h.trim().toLowerCase());
+	const colIdx = (name) => headers.indexOf(name);
+	const idxId = colIdx("id_grup") !== -1 ? colIdx("id_grup") : colIdx("id");
+	const idxWaktuUkur = colIdx("waktu_ukur");
+	const idxWaktuUpload = colIdx("waktu_upload");
+	const idxLat = colIdx("lat");
+	const idxLon = colIdx("lon");
+	const idxN = colIdx("n");
+	const idxP = colIdx("p");
+	const idxK = colIdx("k");
+	const idxPh = colIdx("ph");
+	const idxEc = colIdx("ec");
+	const idxTemp = colIdx("temp");
+	const idxMoist = colIdx("moist");
+	const idxTanaman = colIdx("tanaman");
+	const measurements = [];
+	for (let i = 1; i < parsed.length; i++) {
+		const row = parsed[i];
+		const lat = idxLat >= 0 ? toNumber$1(row[idxLat]) : null;
+		const lon = idxLon >= 0 ? toNumber$1(row[idxLon]) : null;
+		const hasGps = lat !== null && lon !== null && Math.abs(lat) > .1 && Math.abs(lon) > .1 && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+		const loc = findLocationInfo(hasGps ? lat : null, hasGps ? lon : null, villageIndex);
+		const rawTanaman = idxTanaman >= 0 ? (row[idxTanaman] ?? "").trim() : "Singkong";
+		const waktuUpload = idxWaktuUpload >= 0 ? (row[idxWaktuUpload] ?? "").trim() : "";
+		const waktuUkurRaw = idxWaktuUkur >= 0 ? (row[idxWaktuUkur] ?? "").trim() : "";
+		measurements.push({
+			rowIndex: i,
+			idGrup: Math.round(toNumber$1(idxId >= 0 ? row[idxId] : void 0) ?? i),
+			waktuUkur: cleanMeasurementTime(waktuUkurRaw, waktuUpload),
+			waktuUpload: waktuUpload || "-",
+			lat: hasGps ? lat : null,
+			lon: hasGps ? lon : null,
+			hasGps,
+			n: toNumber$1(idxN >= 0 ? row[idxN] : void 0) ?? 0,
+			p: toNumber$1(idxP >= 0 ? row[idxP] : void 0) ?? 0,
+			k: toNumber$1(idxK >= 0 ? row[idxK] : void 0) ?? 0,
+			ph: toNumber$1(idxPh >= 0 ? row[idxPh] : void 0) ?? 0,
+			ec: toNumber$1(idxEc >= 0 ? row[idxEc] : void 0) ?? 0,
+			temp: toNumber$1(idxTemp >= 0 ? row[idxTemp] : void 0) ?? 0,
+			moist: toNumber$1(idxMoist >= 0 ? row[idxMoist] : void 0) ?? 0,
+			tanamanRaw: rawTanaman || "Singkong",
+			tanaman: normalizeCropName(rawTanaman),
+			desa: loc.desa,
+			kecamatan: loc.kecamatan,
+			kabupaten: loc.kabupaten,
+			inWonosobo: loc.inWonosobo
+		});
+	}
+	return {
+		measurements,
+		fetchedAt: (/* @__PURE__ */ new Date()).toISOString(),
+		source,
+		totalRows: measurements.length,
+		mappedRows: measurements.filter((m) => m.hasGps).length,
+		wonosoboRows: measurements.filter((m) => m.inWonosobo).length,
+		sheetUrl: GOOGLE_SHEET_WEB_URL
+	};
+}
+/**
+* Safely fetches JSON from a URL without ever throwing "Unexpected token '<'"
+* when a static host or SPA fallback returns HTML instead of JSON.
+*/
+async function safeFetchJson(url, init) {
+	const res = await fetch(url, init);
+	const contentType = (res.headers.get("content-type") || "").toLowerCase();
+	const trimmed = (await res.text()).trim();
+	const looksLikeHtml = contentType.includes("text/html") || trimmed.startsWith("<!") || trimmed.startsWith("<html");
+	if (looksLikeHtml || !trimmed) return {
+		ok: false,
+		status: res.status,
+		data: null,
+		isHtml: looksLikeHtml
+	};
+	try {
+		const parsed = JSON.parse(trimmed);
+		return {
+			ok: res.ok,
+			status: res.status,
+			data: parsed,
+			isHtml: false
+		};
+	} catch {
+		return {
+			ok: false,
+			status: res.status,
+			data: null,
+			isHtml: false
+		};
+	}
+}
+async function fetchGoogleSheetCsvDirectNative() {
+	const urls = [GOOGLE_SHEET_CSV_URL, GOOGLE_SHEET_GVIZ_CSV_URL];
+	for (const url of urls) try {
+		const res = await CapacitorHttp.get({
+			url,
+			responseType: "text",
+			connectTimeout: 1e4,
+			readTimeout: 1e4,
+			headers: { "User-Agent": "Wildtech-SIG-Android/1.0" }
+		});
+		const text = typeof res.data === "string" ? res.data : String(res.data ?? "");
+		if (res.status >= 200 && res.status < 300 && (text.includes("id_grup") || text.includes("lat"))) return text;
+	} catch {}
+	throw new Error("Tidak dapat terhubung ke Google Sheets CSV");
+}
+async function fetchMeasurementsSmart(force = false) {
+	if (Capacitor.isNativePlatform()) {
+		const villageIndex = await getVillageIndex();
+		try {
+			return parseCsvToMeasurementsResponse(await fetchGoogleSheetCsvDirectNative(), "google_sheets", villageIndex);
+		} catch {
+			try {
+				const remote = await CapacitorHttp.get({
+					url: `${PUBLISHED_API_ORIGIN}/api/measurements${force ? "?refresh=1" : ""}`,
+					connectTimeout: 8e3,
+					readTimeout: 8e3
+				});
+				if (remote.status >= 200 && remote.status < 300 && remote.data && Array.isArray(remote.data.measurements)) return remote.data;
+			} catch {}
+			return parseCsvToMeasurementsResponse(FALLBACK_CSV, "fallback", villageIndex);
+		}
+	}
+	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), 12e3);
+	try {
+		const local = await safeFetchJson(force ? "/api/measurements?refresh=1" : "/api/measurements", {
+			cache: "no-store",
+			credentials: "same-origin",
+			signal: controller.signal
+		});
+		if (local.ok && local.data && Array.isArray(local.data.measurements)) return local.data;
+		const remote = await safeFetchJson(`${PUBLISHED_API_ORIGIN}/api/measurements${force ? "?refresh=1" : ""}`, {
+			cache: "no-store",
+			signal: controller.signal
+		});
+		if (remote.ok && remote.data && Array.isArray(remote.data.measurements)) return remote.data;
+		throw new Error(local.isHtml ? "Server API lokal tidak tersedia pada mode offline/APK. Menggunakan cache data terakhir." : `Gagal memuat data server (${local.status}).`);
+	} finally {
+		clearTimeout(timeout);
+	}
+}
+async function fetchElevationSmart(lat, lon) {
+	if (Capacitor.isNativePlatform()) {
+		try {
+			const res = await CapacitorHttp.get({
+				url: `https://api.opentopodata.org/v1/srtm30m?locations=${lat},${lon}`,
+				connectTimeout: 6e3,
+				readTimeout: 6e3
+			});
+			const elev = (typeof res.data === "string" ? JSON.parse(res.data) : res.data)?.results?.[0]?.elevation ?? null;
+			if (typeof elev === "number" && Number.isFinite(elev)) return {
+				elevation: Math.round(elev),
+				label: `${Math.round(elev)} MDPL`
+			};
+		} catch {}
+		try {
+			const res = await CapacitorHttp.get({
+				url: `https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`,
+				connectTimeout: 6e3,
+				readTimeout: 6e3
+			});
+			const elev = (typeof res.data === "string" ? JSON.parse(res.data) : res.data)?.elevation?.[0] ?? null;
+			if (typeof elev === "number" && Number.isFinite(elev)) return {
+				elevation: Math.round(elev),
+				label: `${Math.round(elev)} MDPL`
+			};
+		} catch {}
+		return {
+			elevation: null,
+			label: "Data MDPL tidak tersedia"
+		};
+	}
+	try {
+		const res = await safeFetchJson(`/api/elevation?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+		if (res.ok && res.data) return {
+			elevation: typeof res.data.elevation === "number" ? res.data.elevation : null,
+			label: res.data.label || "Data MDPL tidak tersedia"
+		};
+	} catch {}
+	try {
+		const elev = (await safeFetchJson(`https://api.open-meteo.com/v1/elevation?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}`)).data?.elevation?.[0];
+		if (typeof elev === "number" && Number.isFinite(elev)) return {
+			elevation: Math.round(elev),
+			label: `${Math.round(elev)} MDPL`
+		};
+	} catch {}
+	return {
+		elevation: null,
+		label: "Data MDPL tidak tersedia"
+	};
+}
+async function syncSheetSmart(payload) {
+	if (Capacitor.isNativePlatform()) try {
+		const res = await CapacitorHttp.post({
+			url: APPS_SCRIPT_SYNC_URL,
+			headers: { "Content-Type": "application/json" },
+			data: payload,
+			connectTimeout: 12e3,
+			readTimeout: 12e3
+		});
+		if (res.status >= 200 && res.status < 400) return {
+			ok: true,
+			sentCount: payload.data_sensor.length
+		};
+		return {
+			ok: false,
+			sentCount: 0,
+			error: `Google Apps Script merespons HTTP ${res.status}.`
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			sentCount: 0,
+			error: err instanceof Error ? err.message : "Gagal mengirim data langsung ke Google Sheets."
+		};
+	}
+	const res = await safeFetchJson("/api/sync-sheet", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload)
+	});
+	if (res.ok && res.data?.ok) return {
+		ok: true,
+		sentCount: res.data.sentCount ?? payload.data_sensor.length
+	};
+	return {
+		ok: false,
+		sentCount: 0,
+		error: res.data?.error || (res.isHtml ? "Server /api/sync-sheet tidak tersedia dari halaman offline." : `Gagal sinkron (${res.status}).`)
+	};
+}
+async function postGeminiEndpointSmart(endpointPath, payload) {
+	if (Capacitor.isNativePlatform()) {
+		const res = await CapacitorHttp.post({
+			url: `${PUBLISHED_API_ORIGIN}${endpointPath}`,
+			headers: { "Content-Type": "application/json" },
+			data: payload,
+			connectTimeout: 2e4,
+			readTimeout: 2e4
+		});
+		const raw = typeof res.data === "string" ? res.data.trim() : res.data;
+		if (typeof raw === "string") {
+			if (raw.startsWith("<!") || raw.startsWith("<html")) throw new Error("Panduan Gemini AI membutuhkan koneksi ke server web yang sudah dipublikasikan.");
+			return JSON.parse(raw);
+		}
+		if (res.status >= 400) throw new Error(raw?.error || `Layanan Gemini AI belum dapat diakses (${res.status}).`);
+		return raw;
+	}
+	const res = await safeFetchJson(endpointPath, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload)
+	});
+	if (res.data && res.ok) return res.data;
+	throw new Error(res.data?.error || (res.isHtml ? "Layanan Gemini AI hanya aktif saat terhubung ke server web." : `Gagal menghubungi layanan Gemini AI (${res.status}).`));
 }
 // src/lib/parcels.ts
 var PARCELS_STORAGE_KEY = "wildantech_land_parcels_v2";
@@ -23691,7 +24541,7 @@ var AnalysisFertilizerView = ({ kamusList, parcels, measurements, areaUnit, init
 			setFetchedMdpl(null);
 			return;
 		}
-		fetch(`/api/elevation?lat=${encodeURIComponent(coordForElevation.lat)}&lon=${encodeURIComponent(coordForElevation.lon)}`).then((r) => r.json()).then((d) => {
+		fetchElevationSmart(coordForElevation.lat, coordForElevation.lon).then((d) => {
 			if (active) setFetchedMdpl(typeof d.elevation === "number" ? d.elevation : null);
 		}).catch(() => {
 			if (active) setFetchedMdpl(null);
@@ -23888,13 +24738,8 @@ var AnalysisFertilizerView = ({ kamusList, parcels, measurements, areaUnit, init
 		setAiLoading(true);
 		setAiError(null);
 		try {
-			const res = await fetch("/api/gemini/analyze", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(buildPlotContextPayload())
-			});
-			const json = await res.json();
-			if (!res.ok || !json.analysis) throw new Error(json.error || `Gagal menghasilkan panduan AI (${res.status}).`);
+			const json = await postGeminiEndpointSmart("/api/gemini/analyze", buildPlotContextPayload());
+			if (!json.analysis) throw new Error(json.error || "Gagal menghasilkan panduan AI.");
 			setAiPlan(json.analysis);
 		} catch (err) {
 			setAiError(err instanceof Error ? err.message : "Gagal menghubungi layanan Gemini AI.");
@@ -23914,17 +24759,12 @@ var AnalysisFertilizerView = ({ kamusList, parcels, measurements, areaUnit, init
 		}];
 		setChatHistory(nextHistory);
 		try {
-			const res = await fetch("/api/gemini/chat", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					question: q,
-					plotContext: buildPlotContextPayload(),
-					history: chatHistory
-				})
+			const json = await postGeminiEndpointSmart("/api/gemini/chat", {
+				question: q,
+				plotContext: buildPlotContextPayload(),
+				history: chatHistory
 			});
-			const json = await res.json();
-			if (!res.ok || !json.answer) throw new Error(json.error || `Gagal mengirim pertanyaan (${res.status}).`);
+			if (!json.answer) throw new Error(json.error || "Gagal mengirim pertanyaan.");
 			setChatHistory([...nextHistory, {
 				role: "model",
 				text: json.answer
@@ -24700,7 +25540,7 @@ var MeasurementDetailPanel = ({ measurement, allMeasurements, kamusList, parcels
 			return;
 		}
 		setElevationLabel("Memuat MDPL...");
-		fetch(`/api/elevation?lat=${encodeURIComponent(measurement.lat)}&lon=${encodeURIComponent(measurement.lon)}`).then((res) => res.json()).then((data) => {
+		fetchElevationSmart(measurement.lat, measurement.lon).then((data) => {
 			if (active) setElevationLabel(data.label || "Data MDPL tidak tersedia");
 		}).catch(() => {
 			if (active) setElevationLabel("Data MDPL tidak tersedia");
@@ -64590,36 +65430,30 @@ var SurveyDeviceView = ({ kamusList, parcels, onParcelsChange, areaUnit, onSheet
 		setSyncing(true);
 		setSyncMessage(null);
 		try {
-			const idGrup = Math.floor(Date.now() / 1e3) % 1e5;
-			const res = await fetch("/api/sync-sheet", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					id_grup: idGrup,
-					data_sensor: activeParcel.samples.map((s) => ({
-						waktu: s.recordedAt,
-						tanaman: activeParcel.targetCrop || "Singkong",
-						lat: s.lat,
-						lng: s.lon,
-						n: s.n,
-						p: s.p,
-						k: s.k,
-						ph: s.ph,
-						moist: s.moist,
-						ec: s.ec,
-						temp: s.temp
-					}))
-				})
+			const result = await syncSheetSmart({
+				id_grup: Math.floor(Date.now() / 1e3) % 1e5,
+				data_sensor: activeParcel.samples.map((s) => ({
+					waktu: s.recordedAt,
+					tanaman: activeParcel.targetCrop || "Singkong",
+					lat: s.lat,
+					lng: s.lon,
+					n: s.n,
+					p: s.p,
+					k: s.k,
+					ph: s.ph,
+					moist: s.moist,
+					ec: s.ec,
+					temp: s.temp
+				}))
 			});
-			const json = await res.json();
-			if (!res.ok || !json.ok) throw new Error(json.error || `Gagal sinkron (${res.status})`);
+			if (!result.ok) throw new Error(result.error || "Gagal mengirim data ke Google Sheets.");
 			updateActiveParcel({
 				...activeParcel,
 				syncedToSheet: true
 			});
 			setSyncMessage({
 				type: "ok",
-				text: `${json.sentCount ?? activeParcel.samples.length} titik berhasil dikirim ke Google Sheets.`
+				text: `${result.sentCount} titik berhasil dikirim ke Google Sheets.`
 			});
 			onSheetSynced();
 		} catch (err) {
@@ -65871,16 +66705,7 @@ function App() {
 	const fetchMeasurements = (0, import_react.useCallback)(async (force = false) => {
 		if (force) setIsRefreshing(true);
 		try {
-			const controller = new AbortController();
-			const timeout = setTimeout(() => controller.abort(), 15e3);
-			const res = await fetch(force ? "/api/measurements?refresh=1" : "/api/measurements", {
-				cache: "no-store",
-				credentials: "same-origin",
-				signal: controller.signal
-			});
-			clearTimeout(timeout);
-			if (!res.ok) throw new Error(`Gagal memuat data (${res.status})`);
-			const data = await res.json();
+			const data = await fetchMeasurementsSmart(force);
 			setMeasurements(data.measurements);
 			setSheetMeta({
 				fetchedAt: data.fetchedAt,
@@ -65900,10 +66725,10 @@ function App() {
 					source: cached.source,
 					sheetUrl: cached.sheetUrl
 				});
-				setLoadError("Mode cache offline aktif — sinkronisasi server gagal dijangkau. Jika diinstal dari URL dev (ais-dev), pasang ulang dari URL Publish/Share (ais-pre).");
+				setLoadError("Mode cache offline aktif — menampilkan data terakhir yang tersimpan di perangkat.");
 			} else {
 				const msg = err instanceof Error ? err.message : "Gagal mengambil data sensor tanah.";
-				setLoadError(msg.toLowerCase().includes("fetch") || msg.toLowerCase().includes("abort") ? "Gagal terhubung ke server API (/api/measurements). Jika aplikasi diinstal dari link Preview/Dev (ais-dev), buka & pasang dari link hasil Publish agar koneksi server berjalan normal di luar browser." : msg);
+				setLoadError(msg);
 			}
 		} finally {
 			setIsLoading(false);

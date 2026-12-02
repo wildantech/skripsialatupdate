@@ -20,6 +20,7 @@ import {
   type KamusTanaman,
   type SoilMeasurement,
 } from '../lib/agronomy';
+import {fetchElevationSmart} from '../lib/nativeApi';
 import {
   type AreaUnit,
   computeParcelAreaM2,
@@ -67,11 +68,8 @@ export const MeasurementDetailPanel: React.FC<MeasurementDetailPanelProps> = ({
       return;
     }
     setElevationLabel('Memuat MDPL...');
-    fetch(
-      `/api/elevation?lat=${encodeURIComponent(measurement.lat)}&lon=${encodeURIComponent(measurement.lon)}`
-    )
-      .then((res) => res.json())
-      .then((data: {label?: string}) => {
+    fetchElevationSmart(measurement.lat, measurement.lon)
+      .then((data) => {
         if (active) {
           setElevationLabel(data.label || 'Data MDPL tidak tersedia');
         }

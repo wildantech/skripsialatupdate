@@ -42,6 +42,7 @@ import {
   isWebBluetoothSupported,
 } from '../lib/ble';
 import {ClippedIdwHeatmapLayer} from '../lib/idwLayer';
+import {syncSheetSmart} from '../lib/nativeApi';
 import {
   type AreaUnit,
   computeConvexHullWithBuffer,
@@ -475,38 +476,29 @@ export const SurveyDeviceView: React.FC<SurveyDeviceViewProps> = ({
     setSyncMessage(null);
     try {
       const idGrup = Math.floor(Date.now() / 1000) % 100000;
-      const res = await fetch('/api/sync-sheet', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          id_grup: idGrup,
-          data_sensor: activeParcel.samples.map((s) => ({
-            waktu: s.recordedAt,
-            tanaman: activeParcel.targetCrop || 'Singkong',
-            lat: s.lat,
-            lng: s.lon,
-            n: s.n,
-            p: s.p,
-            k: s.k,
-            ph: s.ph,
-            moist: s.moist,
-            ec: s.ec,
-            temp: s.temp,
-          })),
-        }),
+      const result = await syncSheetSmart({
+        id_grup: idGrup,
+        data_sensor: activeParcel.samples.map((s) => ({
+          waktu: s.recordedAt,
+          tanaman: activeParcel.targetCrop || 'Singkong',
+          lat: s.lat,
+          lng: s.lon,
+          n: s.n,
+          p: s.p,
+          k: s.k,
+          ph: s.ph,
+          moist: s.moist,
+          ec: s.ec,
+          temp: s.temp,
+        })),
       });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        sentCount?: number;
-      };
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || `Gagal sinkron (${res.status})`);
+      if (!result.ok) {
+        throw new Error(result.error || 'Gagal mengirim data ke Google Sheets.');
       }
       updateActiveParcel({...activeParcel, syncedToSheet: true});
       setSyncMessage({
         type: 'ok',
-        text: `${json.sentCount ?? activeParcel.samples.length} titik berhasil dikirim ke Google Sheets.`,
+        text: `${result.sentCount} titik berhasil dikirim ke Google Sheets.`,
       });
       onSheetSynced();
     } catch (err) {
